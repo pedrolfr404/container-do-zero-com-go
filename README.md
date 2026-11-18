@@ -68,3 +68,42 @@ Verifica se o PID do processo filho está no cgroup
 Uso atual de memória
 
 ```cat /sys/fs/cgroup/meu-container/memory.current```
+
+
+
+## Maneiras de comprovar que o seccomp e as capabilities funcionam
+
+### 1. Verificar capabilities, no_new_privs e seccomp
+
+Dentro do container, execute:
+
+```grep -E "Cap|Seccomp|NoNewPrivs" /proc/self/status```
+
+Resultado esperado:
+NoNewPrivs: 1 (processo travado, não pode ganhar privilégios)
+Seccomp: 2 (modo de filtro ativo)
+CapPrm, CapEff e CapBnd todos zerados (0000000000000000)
+
+### 2. Teste de montagem de disco (bloqueado por seccomp e capabilities)
+
+Dentro do container, tente montar um sistema de arquivos temporário com o comando:
+
+```mount -t tmpfs tmpfs /mnt```
+
+Resultado esperado: mount: permission denied (are you root?) ou Operation not permitted
+
+### 3. Teste de alteração de dono de arquivo (bloqueado pelo drop de capabilities)
+
+Dentro do container, execute:
+
+```chown 1000 /tmp```
+
+Resultado esperado: chown: /tmp: Operation not permitted
+
+### 4. Teste de processo hostil alterando permissões (bloqueado pelo seccomp)
+
+Dentro do container, execute:
+
+```chmod 777 /tmp```
+
+Resultado esperado: Bad system call (o kernel encerra o processo imediatamente)

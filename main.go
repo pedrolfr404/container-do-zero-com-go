@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"container-go/internal/network"
+	"container-go/internal/security"
 )
 
 const cgroupRoot = "/sys/fs/cgroup/meu-container"
@@ -132,12 +133,16 @@ func child() {
 	must(os.Chdir("/"))
 	must(syscall.Mount("proc", "/proc", "proc", 0, ""))
 
+	// aplica drop de capabilities e filtro seccomp antes de rodar o comando
+	must(security.Apply())
+
 	cmd := exec.Command(os.Args[2], os.Args[3:]...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.Env = []string{"PATH=/bin:/usr/bin:/sbin:/usr/sbin", "PS1=[container] # "}
 
 	must(cmd.Run())
-	must(syscall.Unmount("/proc", 0))
+	// ignora erro pois umount2 esta bloqueado (o kernel limpa o /proc ao fechar o namespace)
+	_ = syscall.Unmount("/proc", 0)
 }
 
 func must(err error) {
